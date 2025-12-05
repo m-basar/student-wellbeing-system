@@ -69,17 +69,17 @@ project/
 │   ├── auth.py
 │   ├── analytics.py
 │   ├── templates/
-│   │   ├── layout.html
-│   │   ├── index.html
-│   │   ├── students.html
-│   │   ├── wellbeing.html
-│   │   ├── attendance.html
-│   │   ├── submissions.html
-│   │   ├── analytics.html
-│   │   ├── survey_form.html
-│   │   ├── survey_success.html
-│   │   └── survey_expired.html
-│   └── static/
+│     ├── layout.html
+│     ├── index.html
+│     ├── students.html
+│     ├── wellbeing.html
+│     ├── attendance.html
+│     ├── submissions.html
+│     ├── analytics.html
+│     ├── survey_form.html
+│     ├── survey_success.html
+│     └── survey_expired.html
+│   
 │
 │── tests/
 │   ├── test_analytics.py
@@ -224,7 +224,7 @@ This project is for **educational purposes** as part of the *Programming for AI 
 ## 👨‍💻 Author
 
 
-Programming for AI — Group Assessment
+Programming for AI — Group 4 Assessment
 
 ---
 

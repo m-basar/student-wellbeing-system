@@ -1,0 +1,57 @@
+{% extends "layout.html" %}
+
+{% block title %}Home - Student Wellbeing System{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>Welcome to the Student Wellbeing System</h1>
+    
+    {% if session.get('user_id') %}
+    <p style="background: #e7f3ff; padding: 15px; border-radius: 8px; border-left: 4px solid #667eea;">
+        Welcome back, <strong>{{ session.get('username') }}</strong>! 
+        You are logged in as <strong>{{ session.get('role', 'user').replace('_', ' ').title() }}</strong>.
+    </p>
+    {% else %}
+    <p style="background: #fff3cd; padding: 15px; border-radius: 8px; border-left: 4px solid #ffc107;">
+        Please <a href="{{ url_for('login') }}">login</a> to access the system.
+    </p>
+    {% endif %}
+    
+    <p>This system helps track and analyze student wellbeing data including:</p>
+    <ul style="margin-left: 2rem; margin-top: 1rem;">
+        <li>Student Information & Course Enrollment</li>
+        <li>Lecture Attendance Records</li>
+        <li>Coursework Submission Tracking</li>
+        <li>Weekly Wellbeing Surveys (Stress, Sleep, Mood)</li>
+        <li>Analytics & Insights</li>
+    </ul>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">📚 Manage</div>
+        <div class="stat-value">Students</div>
+        <a href="{{ url_for('students_list') }}" class="btn" style="margin-top: 1rem;">View All</a>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">📖 Track</div>
+        <div class="stat-value">Courses</div>
+        <a href="{{ url_for('courses_list') }}" class="btn" style="margin-top: 1rem;">View All</a>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">📊 View</div>
+        <div class="stat-value">Analytics</div>
+        <a href="{{ url_for('analytics_view') }}" class="btn" style="margin-top: 1rem;">View Dashboard</a>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Quick Start Guide</h2>
+    <ol style="margin-left: 2rem;">
+        <li><strong>Add Courses:</strong> Start by adding courses in the system</li>
+        <li><strong>Add Students:</strong> Create student profiles and assign them to courses</li>
+        <li><strong>Record Data:</strong> Track attendance, submissions, and wellbeing surveys</li>
+        <li><strong>Analyze:</strong> View insights and analytics in the Analytics dashboard</li>
+    </ol>
+</div>
+{% endblock %}

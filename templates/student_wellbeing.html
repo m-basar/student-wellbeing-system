@@ -1,0 +1,75 @@
+{% extends "layout.html" %}
+
+{% block title %}Wellbeing - {{ student.first_name }} {{ student.last_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>Wellbeing for {{ student.first_name }} {{ student.last_name }}</h1>
+    <p style="color:#666; margin-bottom: 1rem;">
+        Record weekly wellbeing entries (stress, sleep, and mood) to support monitoring and early intervention.
+    </p>
+
+    <h2 style="margin-top: 1rem;">Add wellbeing entry</h2>
+    <form method="post" style="max-width: 500px; margin-top: 1rem;">
+        <div class="form-group">
+            <label for="week_number">Week number (1–52)</label>
+            <input type="number" id="week_number" name="week_number" min="1" max="52" required>
+        </div>
+
+        <div class="form-group">
+            <label for="stress_level">Stress level (1–5)</label>
+            <input type="number" id="stress_level" name="stress_level" min="1" max="5" required>
+        </div>
+
+        <div class="form-group">
+            <label for="sleep_hours">Sleep hours (per night, average)</label>
+            <input type="number" id="sleep_hours" name="sleep_hours" step="0.1">
+        </div>
+
+        <div class="form-group">
+            <label for="mood">Mood / notes</label>
+            <input type="text" id="mood" name="mood" placeholder="Optional short note (e.g. tired, anxious, okay)">
+        </div>
+
+        <button type="submit" class="btn">Add entry</button>
+        <a href="{{ url_for('students_list') }}" class="btn btn-secondary" style="margin-left: 0.5rem;">Back to students</a>
+    </form>
+</div>
+
+<div class="card">
+    <h2>Existing wellbeing entries</h2>
+    {% if surveys %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Week</th>
+                    <th>Stress</th>
+                    <th>Sleep hours</th>
+                    <th>Mood / notes</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for w in surveys %}
+                <tr>
+                    <td>{{ w.week_number }}</td>
+                    <td>{{ w.stress_level }}</td>
+                    <td>{{ w.sleep_hours if w.sleep_hours is not none else 'N/A' }}</td>
+                    <td>{{ w.mood or '—' }}</td>
+                    <td class="action-buttons">
+                        <form method="post"
+                              action="{{ url_for('delete_wellbeing', survey_id=w.survey_id) }}"
+                              onsubmit="return confirm('Delete this wellbeing entry?');"
+                              style="display:inline;">
+                            <button type="submit" class="btn btn-small btn-danger">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p style="margin-top: 1rem;">No wellbeing entries recorded yet for this student.</p>
+    {% endif %}
+</div>
+{% endblock %}

@@ -27,7 +27,7 @@
                 {% for course in courses %}
                 <tr>
                     <td>{{ course.course_id }}</td>
-                    <td>{{ course.course_name }}</td>
+                    <td>{{ course.name }}</td>
                     <td>{{ course.department or 'N/A' }}</td>
 
                     {% if session.get('role') in ['admin', 'course_leader'] %}

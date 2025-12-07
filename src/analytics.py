@@ -1,6 +1,9 @@
 from collections import defaultdict
 from typing import List, Dict, Optional
-from .database import get_connection
+try:
+    from .database import get_connection
+except ImportError:  # running as top-level script/module
+    from database import get_connection
 
 
 def get_average_attendance_per_student() -> List[Dict]:

@@ -1,5 +1,9 @@
-from .database import get_connection
-from .auth import generate_survey_token
+try:
+    from .database import get_connection
+    from .auth import generate_survey_token
+except ImportError:
+    from database import get_connection
+    from auth import generate_survey_token
 
 
 def create_survey_token(student_id: int, expires_days: int = 7) -> str:

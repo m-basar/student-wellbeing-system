@@ -22,11 +22,10 @@
         <table>
             <thead>
                 <tr>
-                    <th>Student Number</th>
+                    <th>Student ID</th>
                     {% if permissions.get('view_student_identity') %}
                     <th>Name</th>
                     {% endif %}
-                    <th>Course</th>
                     <th>Year of Study</th>
                     <th>Actions</th>
                 </tr>
@@ -34,12 +33,15 @@
             <tbody>
                 {% for student in students %}
                 <tr>
-                    <td><strong>{{ student.student_number }}</strong></td>
+                    <!-- 实体里是 student_id，而不是 student_number -->
+                    <td><strong>{{ student.student_id }}</strong></td>
+
                     {% if permissions.get('view_student_identity') %}
                     <td>{{ student.first_name }} {{ student.last_name }}</td>
                     {% endif %}
-                    <td>{{ student.course_name or 'N/A' }}</td>
+
                     <td>{{ student.year_of_study or 'N/A' }}</td>
+
                     <td class="action-buttons">
                         {% if permissions.get('view_individual_reports') %}
                         <a href="{{ url_for('individual_report', student_id=student.student_id) }}" class="btn btn-small" style="background: #17a2b8;">📋 Report</a>

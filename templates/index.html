@@ -6,17 +6,29 @@
 <div class="card">
     <h1>Welcome to the Student Wellbeing System</h1>
     
-    {% if session.get('user_id') %}
-    <p style="background: #e7f3ff; padding: 15px; border-radius: 8px; border-left: 4px solid #667eea;">
-        Welcome back, <strong>{{ session.get('username') }}</strong>! 
-        You are logged in as <strong>{{ session.get('role', 'user').replace('_', ' ').title() }}</strong>.
-    </p>
+    {% if session.get('username') %}
+    <ul style="list-style: none; display: flex; gap: 1rem; padding: 0; margin: 0 0 1rem 0; align-items: center;">
+        <li style="margin-left: auto;">
+            <span style="opacity: 0.9; font-size: 0.9em;">
+                👤 {{ session.get('username') }} 
+                ({{ session.get('role', 'user').replace('_', ' ').title() }})
+            </span>
+        </li>
+        <li>
+            <a href="{{ url_for('logout') }}"
+               style="background: rgba(255,255,255,0.2); padding: 8px 16px; border-radius: 5px;">
+                Logout
+            </a>
+        </li>
+    </ul>
     {% else %}
-    <p style="background: #fff3cd; padding: 15px; border-radius: 8px; border-left: 4px solid #ffc107;">
-        Please <a href="{{ url_for('login') }}">login</a> to access the system.
-    </p>
+    <ul style="list-style: none; display: flex; padding: 0; margin: 0 0 1rem 0;">
+        <li style="margin-left: auto;">
+            <a href="{{ url_for('login') }}">Login</a>
+        </li>
+    </ul>
     {% endif %}
-    
+
     <p>This system helps track and analyze student wellbeing data including:</p>
     <ul style="margin-left: 2rem; margin-top: 1rem;">
         <li>Student Information & Course Enrollment</li>

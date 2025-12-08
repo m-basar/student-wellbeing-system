@@ -5,7 +5,7 @@
 {% block content %}
 <div class="card">
     <h1>📊 Analytics Dashboard</h1>
-    <p style="color: #666; margin-top: 10px;">Comprehensive insights and visualizations of student wellbeing data</p>
+    <p style="color: #666; margin-top: 10px;">Comprehensive insights and visualizations of student wellbeing and learning data</p>
 </div>
 
 <!-- Visualization Charts -->
@@ -21,7 +21,7 @@
 </div>
 
 <div class="card">
-    <h3>📉 Submission Statistics</h3>
+    <h3>📉 Submission Overview</h3>
     <canvas id="submissionChart" style="max-height: 250px;"></canvas>
 </div>
 
@@ -79,7 +79,13 @@
             <tbody>
                 {% for record in high_stress %}
                 <tr>
-                    <td>{{ record.name }}</td>
+                    <td>
+                        {% if permissions.view_student_identity %}
+                            {{ record.name }}
+                        {% else %}
+                            Student #{{ record.student_id }}
+                        {% endif %}
+                    </td>
                     <td>{{ record.high_stress_weeks }}</td>
                 </tr>
                 {% endfor %}
@@ -122,12 +128,12 @@
         <table>
             <thead>
                 <tr>
-                    <th>Student Number</th>
+                    <th>Student ID</th>
                     <th>Student Name</th>
-                    <th>Total Submissions</th>
-                    <th>On-Time</th>
-                    <th>Late</th>
-                    <th>On-Time Rate</th>
+                    <th>Total Assignments</th>
+                    <th>Submitted</th>
+                    <th>Not Submitted</th>
+                    <th>Submission Rate</th>
                     <th>Status</th>
                 </tr>
             </thead>
@@ -143,8 +149,12 @@
                         {% endif %}
                     </td>
                     <td style="text-align: center;">{{ record.total_submissions }}</td>
-                    <td style="text-align: center; color: #28a745; font-weight: bold;">{{ record.on_time_count }}</td>
-                    <td style="text-align: center; color: #dc3545; font-weight: bold;">{{ record.late_count }}</td>
+                    <td style="text-align: center; color: #28a745; font-weight: bold;">
+                        {{ record.on_time_count }}
+                    </td>
+                    <td style="text-align: center; color: #dc3545; font-weight: bold;">
+                        {{ record.late_count }}
+                    </td>
                     <td style="text-align: center;">
                         <span style="
                             padding: 5px 10px; 
@@ -340,37 +350,31 @@ if (submissionStats && submissionStats.length > 0) {
     const submissionCtx = document.getElementById('submissionChart').getContext('2d');
     
     // Aggregate submission data
-    let totalOnTime = 0;
-    let totalLate = 0;
+    let totalSubmitted = 0;
+    let totalNotSubmitted = 0;
     
     submissionStats.forEach(s => {
-        totalOnTime += s.on_time_count || 0;
-        totalLate += s.late_count || 0;
+        const submitted = s.on_time_count || 0;
+        const notSubmitted = s.late_count || 0;   // 在后端语义中是 total - submitted
+        totalSubmitted += submitted;
+        totalNotSubmitted += notSubmitted;
     });
-    
-    const totalSubmissions = submissionStats.reduce(
-        (sum, s) => sum + (s.total_submissions || 0),
-        0
-    );
     
     new Chart(submissionCtx, {
         type: 'doughnut',
         data: {
-            labels: ['On Time', 'Late', 'Missing'],
+            labels: ['Submitted', 'Not submitted'],
             datasets: [{
                 data: [
-                    totalOnTime,
-                    totalLate,
-                    Math.max(0, totalSubmissions - totalOnTime - totalLate)
+                    totalSubmitted,
+                    totalNotSubmitted
                 ],
                 backgroundColor: [
                     'rgba(40, 167, 69, 0.8)',
-                    'rgba(255, 193, 7, 0.8)',
                     'rgba(220, 53, 69, 0.8)'
                 ],
                 borderColor: [
                     'rgb(40, 167, 69)',
-                    'rgb(255, 193, 7)',
                     'rgb(220, 53, 69)'
                 ],
                 borderWidth: 2

@@ -9,16 +9,12 @@
         <h2 style="margin-bottom: 15px; color: #333;">{{ student.first_name }} {{ student.last_name }}</h2>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
             <div>
-                <strong style="color: #667eea;">Student Number:</strong><br>
-                <span style="font-size: 1.2em; font-weight: bold;">{{ student.student_number }}</span>
+                <strong style="color: #667eea;">Student ID:</strong><br>
+                <span style="font-size: 1.2em; font-weight: bold;">{{ student.student_id }}</span>
             </div>
             <div>
                 <strong style="color: #667eea;">Email:</strong><br>
                 {{ student.email or 'N/A' }}
-            </div>
-            <div>
-                <strong style="color: #667eea;">Course:</strong><br>
-                {{ student.course_name or 'N/A' }}
             </div>
             <div>
                 <strong style="color: #667eea;">Year of Study:</strong><br>
@@ -36,7 +32,7 @@
             {{ "%.1f%%"|format(attendance_rate) }}
         </div>
         <p style="opacity: 0.9; margin: 0;">
-            {{ attendance|length }} total sessions recorded
+            {{ attendance|length }} total sessions
         </p>
     </div>
     
@@ -46,7 +42,7 @@
             {{ "%.1f%%"|format(submission_rate) }}
         </div>
         <p style="opacity: 0.9; margin: 0;">
-            {{ submissions|length }} coursework submissions
+            {{ submissions|length }} assignments
         </p>
     </div>
     
@@ -94,7 +90,7 @@
             <tbody>
                 {% for survey in surveys %}
                 <tr>
-                    <td>Week {{ survey.week_number }}</td>
+                    <td>Week {{ survey.week }}</td>
                     <td>
                         <span class="stress-badge stress-level-{{ survey.stress_level }}">
                             {{ survey.stress_level }}/5
@@ -117,16 +113,24 @@
         <table>
             <thead>
                 <tr>
-                    <th>Date</th>
+                    <th>Week</th>
+                    <th>Session</th>
                     <th>Status</th>
                 </tr>
             </thead>
             <tbody>
-                {% for record in attendance %}
+                {% for entry in attendance %}
                 <tr>
-                    <td>{{ record.date }}</td>
+                    <td>Week {{ entry.session.week }}</td>
                     <td>
-                        {% if record.attended %}
+                        {% if entry.session.label %}
+                            {{ entry.session.label }}
+                        {% else %}
+                            Session #{{ entry.session.session_id }}
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if entry.attendance.present %}
                             <span style="color: #28a745; font-weight: bold;">✓ Present</span>
                         {% else %}
                             <span style="color: #dc3545; font-weight: bold;">✗ Absent</span>
@@ -147,23 +151,29 @@
         <table>
             <thead>
                 <tr>
-                    <th>Coursework</th>
-                    <th>Deadline</th>
-                    <th>Submitted</th>
-                    <th>Status</th>
+                    <th>Week</th>
+                    <th>Assignment</th>
+                    <th>Submitted?</th>
+                    <th>Mark</th>
                 </tr>
             </thead>
             <tbody>
-                {% for submission in submissions %}
+                {% for entry in submissions %}
                 <tr>
-                    <td>{{ submission.coursework_name }}</td>
-                    <td>{{ submission.deadline }}</td>
-                    <td>{{ submission.submitted_date or 'Not submitted' }}</td>
+                    <td>Week {{ entry.assignment.week }}</td>
+                    <td>{{ entry.assignment.title }}</td>
                     <td>
-                        {% if submission.on_time %}
-                            <span style="color: #28a745; font-weight: bold;">✓ On Time</span>
+                        {% if entry.submission.submitted %}
+                            <span style="color: #28a745; font-weight: bold;">✓ Submitted</span>
                         {% else %}
-                            <span style="color: #dc3545; font-weight: bold;">✗ Late</span>
+                            <span style="color: #dc3545; font-weight: bold;">✗ Not submitted</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if entry.submission.mark is not none %}
+                            {{ "%.1f"|format(entry.submission.mark) }}
+                        {% else %}
+                            N/A
                         {% endif %}
                     </td>
                 </tr>
@@ -209,22 +219,29 @@
 </style>
 
 <script>
-// Data from server (Jinja2 template variables)
 /* jshint ignore:start */
-const surveys = {{ surveys | tojson }};
-const attendance = {{ attendance | tojson }};
+// 为了避免直接把 Python 对象序列化失败，这里先在模板里把需要的字段提取成简单数组
+const stressWeeks = {{ surveys | map(attribute='week') | list | tojson }};
+const stressLevels = {{ surveys | map(attribute='stress_level') | list | tojson }};
+const sleepHours = {{ surveys | map(attribute='sleep_hours') | list | tojson }};
+const moods = {{ surveys | map(attribute='mood') | list | tojson }};
+
+// 只取最近 10 条出勤记录
+{% set recent_att = attendance[-10:] %}
+const attendanceWeeks = {{ recent_att | map(attribute='session') | map(attribute='week') | list | tojson }};
+const attendancePresent = {{ recent_att | map(attribute='attendance') | map(attribute='present') | list | tojson }};
  /* jshint ignore:end */
 
 // 1. Stress Level Trend Chart
-if (surveys && surveys.length > 0) {
+if (stressWeeks && stressWeeks.length > 0) {
     const stressCtx = document.getElementById('stressChart').getContext('2d');
     new Chart(stressCtx, {
         type: 'line',
         data: {
-            labels: surveys.map(s => 'Week ' + s.week_number),
+            labels: stressWeeks.map(w => 'Week ' + w),
             datasets: [{
                 label: 'Stress Level',
-                data: surveys.map(s => s.stress_level),
+                data: stressLevels,
                 borderColor: 'rgb(238, 9, 121)',
                 backgroundColor: 'rgba(238, 9, 121, 0.1)',
                 tension: 0.4,
@@ -251,13 +268,13 @@ if (surveys && surveys.length > 0) {
                 tooltip: {
                     callbacks: {
                         afterLabel: function(context) {
-                            const survey = surveys[context.dataIndex];
+                            const idx = context.dataIndex;
                             let info = [];
-                            if (survey.sleep_hours !== null && survey.sleep_hours !== undefined) {
-                                info.push('Sleep: ' + survey.sleep_hours + ' hours');
+                            if (sleepHours[idx] !== null && sleepHours[idx] !== undefined) {
+                                info.push('Sleep: ' + sleepHours[idx] + ' hours');
                             }
-                            if (survey.mood) {
-                                info.push('Mood: ' + survey.mood);
+                            if (moods[idx]) {
+                                info.push('Mood: ' + moods[idx]);
                             }
                             return info;
                         }
@@ -282,32 +299,57 @@ if (surveys && surveys.length > 0) {
 }
 
 // 2. Attendance Pattern Chart
-if (attendance && attendance.length > 0) {
+if (attendanceWeeks && attendanceWeeks.length > 0) {
     const attendanceCtx = document.getElementById('attendanceChart').getContext('2d');
-    
-    // Get last 10 attendance records
-    const recentAttendance = attendance.slice(-10);
-    
+
+    // 1. 按 week 聚合：统计每周 present / total
+    const statsByWeek = {};
+    for (let i = 0; i < attendanceWeeks.length; i++) {
+        const week = attendanceWeeks[i];
+        const present = !!attendancePresent[i];
+
+        if (!statsByWeek[week]) {
+            statsByWeek[week] = { present: 0, total: 0 };
+        }
+        statsByWeek[week].total += 1;
+        if (present) {
+            statsByWeek[week].present += 1;
+        }
+    }
+
+    // 2. 按周排序并截取最近 10 周
+    const allWeeks = Object.keys(statsByWeek)
+        .map(Number)
+        .sort((a, b) => a - b);
+
+    const recentWeeks = allWeeks.slice(-10);
+
+    const labels = recentWeeks.map(w => 'Week ' + w);
+    const rates = recentWeeks.map(w => {
+        const s = statsByWeek[w];
+        return s.total ? (s.present / s.total) * 100 : 0;
+    });
+
+    // 为 tooltip 准备“X/Y 次到课”文案
+    const counts = recentWeeks.map(w => statsByWeek[w]);
+
     new Chart(attendanceCtx, {
         type: 'bar',
         data: {
-            labels: recentAttendance.map(a => {
-                const date = new Date(a.date);
-                if (!isNaN(date.getTime())) {
-                    return date.toLocaleDateString('en-GB', { month: 'short', day: 'numeric' });
-                }
-                // Fallback: raw string if parsing fails
-                return a.date;
-            }),
+            labels: labels,
             datasets: [{
-                label: 'Attendance',
-                data: recentAttendance.map(a => a.attended ? 1 : 0),
-                backgroundColor: recentAttendance.map(a => 
-                    a.attended ? 'rgba(40, 167, 69, 0.8)' : 'rgba(220, 53, 69, 0.8)'
-                ),
-                borderColor: recentAttendance.map(a => 
-                    a.attended ? 'rgb(40, 167, 69)' : 'rgb(220, 53, 69)'
-                ),
+                label: 'Attendance rate (%)',
+                data: rates,
+                backgroundColor: rates.map(v => {
+                    if (v >= 90) return 'rgba(40, 167, 69, 0.8)';
+                    if (v >= 75) return 'rgba(255, 193, 7, 0.8)';
+                    return 'rgba(220, 53, 69, 0.8)';
+                }),
+                borderColor: rates.map(v => {
+                    if (v >= 90) return 'rgb(40, 167, 69)';
+                    if (v >= 75) return 'rgb(255, 193, 7)';
+                    return 'rgb(220, 53, 69)';
+                }),
                 borderWidth: 2
             }]
         },
@@ -321,7 +363,14 @@ if (attendance && attendance.length > 0) {
                 tooltip: {
                     callbacks: {
                         label: function(context) {
-                            return context.parsed.y === 1 ? 'Present' : 'Absent';
+                            const idx = context.dataIndex;
+                            const week = recentWeeks[idx];
+                            const c = counts[idx];
+                            const rate = rates[idx].toFixed(1);
+                            return [
+                                `Week ${week}: ${rate}%`,
+                                `Present: ${c.present}/${c.total} sessions`
+                            ];
                         }
                     }
                 }
@@ -329,23 +378,28 @@ if (attendance && attendance.length > 0) {
             scales: {
                 y: {
                     beginAtZero: true,
-                    max: 1,
+                    max: 100,
                     ticks: {
-                        stepSize: 1,
+                        stepSize: 25,
                         callback: function(value) {
-                            return value === 1 ? 'Present' : 'Absent';
+                            return value + '%';
                         }
+                    },
+                    title: {
+                        display: true,
+                        text: 'Attendance rate (%)'
                     }
                 },
                 x: {
                     title: {
                         display: true,
-                        text: 'Last 10 Sessions'
+                        text: 'Weeks'
                     }
                 }
             }
         }
     });
 }
+
 </script>
 {% endblock %}

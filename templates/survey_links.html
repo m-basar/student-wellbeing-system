@@ -92,7 +92,7 @@ function copyAllLinks() {
     const links = [];
     {% for link_info in links %}
     links.push({
-        number: '{{ link_info.student_number }}',
+        id: '{{ link_info.student_id }}',
         name: '{{ link_info.name }}',
         email: '{{ link_info.email }}',
         link: '{{ link_info.link }}'
@@ -107,7 +107,7 @@ function copyAllLinks() {
     let text = 'Wellbeing Survey Links\n';
     text += '='.repeat(80) + '\n\n';
     links.forEach(s => {
-        text += `Student: ${s.number} - ${s.name}\n`;
+        text += `Student: ${s.id} - ${s.name}\n`;
         text += `Email: ${s.email}\n`;
         text += `Survey Link: ${s.link}\n`;
         text += '-'.repeat(80) + '\n\n';
@@ -124,7 +124,7 @@ function sendAllEmails() {
     const links = [];
     {% for link_info in links %}
     links.push({
-        number: '{{ link_info.student_number }}',
+        id: '{{ link_info.student_id }}',
         name: '{{ link_info.name }}',
         email: '{{ link_info.email }}',
         link: '{{ link_info.link }}'
@@ -145,7 +145,7 @@ function sendAllEmails() {
         
         links.forEach((s, index) => {
             emailLog += `[${index + 1}/${links.length}] Sending to: ${s.email}\n`;
-            emailLog += `   Student: ${s.number} - ${s.name}\n`;
+            emailLog += `   Student: ${s.id} - ${s.name}\n`;
             emailLog += `   Subject: Complete Your Wellbeing Survey\n`;
             emailLog += `   Link: ${s.link}\n`;
             emailLog += `   Status: ✓ Sent (simulated)\n\n`;

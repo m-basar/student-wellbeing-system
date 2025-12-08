@@ -1,6 +1,7 @@
 import os
 import sys
 from uuid import uuid4
+from functools import wraps
 
 from flask import Flask, render_template, request, redirect, url_for, flash, session
 
@@ -57,6 +58,17 @@ FULL_PERMISSIONS = {
     "view_individual_reports": True,
     "view_group_reports": True,
 }
+
+
+def login_required(f):
+    """Decorator to require login for protected routes."""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if "username" not in session:
+            flash("Please log in first.", "warning")
+            return redirect(url_for("login"))
+        return f(*args, **kwargs)
+    return decorated_function
 
 
 def create_app() -> Flask:
@@ -168,6 +180,9 @@ def create_app() -> Flask:
     # ------------------------------------------------------------------
     @app.route("/")
     def index():
+        # Redirect to login if user is not authenticated
+        if "username" not in session:
+            return redirect(url_for("login"))
         permissions = FULL_PERMISSIONS
         return render_template("index.html", permissions=permissions)
 
@@ -175,12 +190,14 @@ def create_app() -> Flask:
     # 学生：列表 / 新增 / 编辑 / 删除
     # ------------------------------------------------------------------
     @app.route("/students")
+    @login_required
     def students_list():
         permissions = FULL_PERMISSIONS
         students = student_repo.list_all()
         return render_template("students.html", students=students, permissions=permissions)
 
     @app.route("/students/add", methods=["GET", "POST"])
+    @login_required
     def add_student():
         if request.method == "POST":
             first_name = request.form.get("first_name", "").strip()
@@ -222,6 +239,7 @@ def create_app() -> Flask:
         )
 
     @app.route("/students/<student_id>/edit", methods=["GET", "POST"])
+    @login_required
     def edit_student(student_id: str):
         student = student_repo.get(str(student_id))
         if not student:
@@ -482,6 +500,7 @@ def create_app() -> Flask:
     # 课程
     # ------------------------------------------------------------------
     @app.route("/courses")
+    @login_required
     def courses_list():
         courses = course_repo.list_all()
         return render_template("courses.html", courses=courses)
@@ -616,6 +635,7 @@ def create_app() -> Flask:
     # 批量问卷链接 & analytics（内部目前仍直接访问 DB）
     # ------------------------------------------------------------------
     @app.route("/send-surveys", methods=["GET", "POST"])
+    @login_required
     def send_surveys():
         base_url = request.url_root.rstrip("/")
         results = generate_bulk_survey_links(base_url)
@@ -627,6 +647,7 @@ def create_app() -> Flask:
         )
 
     @app.route("/analytics")
+    @login_required
     def analytics_view():
         permissions = FULL_PERMISSIONS
 

@@ -316,33 +316,54 @@ def create_app() -> Flask:
             flash("Student not found.", "error")
             return redirect(url_for("students_list"))
 
-        if request.method == "POST":
-            date = request.form.get("date", "").strip()
-            attended_raw = request.form.get("attended", "0")
-            present = False
-            try:
-                present = bool(int(attended_raw))
-            except ValueError:
-                present = False
-
-            try:
-                attendance_repo.add_for_student(
-                    student_id=str(student.student_id),
-                    date_str=date,
-                    present=present,
-                )
-                flash("Attendance record added.", "success")
-            except ValueError as e:
-                flash(str(e), "error")
-
-        attendance: list[StudentAttendanceEntry] = attendance_repo.list_for_student(
+        # 先获取该学生的所有 session + 出勤状态
+        attendance_entries: list[StudentAttendanceEntry] = attendance_repo.list_for_student(
             str(student_id)
         )
+
+        if request.method == "POST":
+            session_id_raw = request.form.get("session_id")
+            present_raw = request.form.get("present", "0")
+
+            if not session_id_raw:
+                flash("Missing session_id for attendance update.", "error")
+            else:
+                try:
+                    session_id = int(session_id_raw)
+                except (TypeError, ValueError):
+                    flash("Invalid session_id.", "error")
+                else:
+                    try:
+                        present = bool(int(present_raw))
+                    except ValueError:
+                        present = False
+
+                    try:
+                        attendance_repo.record_attendance(
+                            student_id=str(student.student_id),
+                            session_id=session_id,
+                            present=present,
+                        )
+                        flash("Attendance status updated.", "success")
+                        # 更新完再重新加载数据
+                        attendance_entries = attendance_repo.list_for_student(str(student_id))
+                    except ValueError as e:
+                        flash(str(e), "error")
+
+        # 🔹 根据 attendance_entries 里出现过的 course_id 构建 courses_by_id
+        courses_by_id: dict[int, Course] = {}
+        for entry in attendance_entries:
+            cid = entry.session.course_id
+            if cid is not None and cid not in courses_by_id:
+                course = course_repo.get(cid)
+                if course:
+                    courses_by_id[cid] = course
 
         return render_template(
             "student_attendance.html",
             student=student,
-            attendance=attendance,
+            attendance=attendance_entries,
+            courses_by_id=courses_by_id,  # 👈 传给模板
         )
 
     @app.route("/attendance/<int:session_id>/delete", methods=["POST"])
@@ -365,42 +386,53 @@ def create_app() -> Flask:
             flash("Student not found.", "error")
             return redirect(url_for("students_list"))
 
-        if request.method == "POST":
-            coursework_name = request.form.get("coursework_name", "").strip()
-            deadline = request.form.get("deadline", "").strip()
-            submitted_date = request.form.get("submitted_date") or None
-            on_time_raw = request.form.get("on_time", "0")
-
-            submitted = False
-            # 有 submitted_date 或 on_time = 1 就视为已提交
-            if submitted_date:
-                submitted = True
-            else:
-                try:
-                    submitted = bool(int(on_time_raw))
-                except ValueError:
-                    submitted = False
-
-            try:
-                submission_repo.add_for_student(
-                    student_id=str(student.student_id),
-                    title=coursework_name,
-                    deadline=deadline,
-                    submitted=submitted,
-                    mark=None,
-                )
-                flash("Submission record added.", "success")
-            except ValueError as e:
-                flash(str(e), "error")
-
         submissions: list[StudentSubmissionEntry] = submission_repo.list_for_student(
             str(student_id)
         )
+
+        if request.method == "POST":
+            assignment_id_raw = request.form.get("assignment_id")
+            submitted_raw = request.form.get("submitted", "0")
+
+            if not assignment_id_raw:
+                flash("Missing assignment_id.", "error")
+            else:
+                try:
+                    assignment_id = int(assignment_id_raw)
+                except (TypeError, ValueError):
+                    flash("Invalid assignment_id.", "error")
+                else:
+                    try:
+                        submitted = bool(int(submitted_raw))
+                    except ValueError:
+                        submitted = False
+
+                    try:
+                        submission_repo.record_submission(
+                            student_id=str(student.student_id),
+                            assignment_id=assignment_id,
+                            submitted=submitted,
+                            mark=None,
+                        )
+                        flash("Submission status updated.", "success")
+                        submissions = submission_repo.list_for_student(str(student_id))
+                    except ValueError as e:
+                        flash(str(e), "error")
+
+        # 🔹 构造 courses_by_id：从 submissions 里提取所有 course_id
+        courses_by_id: dict[int, Course] = {}
+        for entry in submissions:
+            cid = entry.assignment.course_id
+            if cid not in courses_by_id:
+                course = course_repo.get(cid)
+                if course:
+                    courses_by_id[cid] = course
 
         return render_template(
             "student_submissions.html",
             student=student,
             submissions=submissions,
+            courses_by_id=courses_by_id,
         )
 
     @app.route("/submissions/<int:assignment_id>/delete", methods=["POST"])
@@ -413,13 +445,37 @@ def create_app() -> Flask:
             flash("Submission record deleted.", "success")
         return redirect(request.referrer or url_for("students_list"))
 
-    # wellbeing 删除目前不再真正操作 DB，只给出提示
     @app.route("/wellbeing/<int:survey_id>/delete", methods=["POST"])
-    def delete_wellbeing(survey_id: int):  # noqa: ARG001
-        flash(
-            "Deleting wellbeing surveys is not supported with the current schema.",
-            "warning",
-        )
+    def delete_wellbeing(survey_id: int):
+        """
+        删除单个学生在某一周的 wellbeing 记录。
+        - survey_id 实际上是 week
+        - 需要同时拿到 student_id 才能删除（因为 PK 是 student_id + week）
+        """
+        student_id = request.form.get("student_id")
+        if not student_id:
+            flash("Missing student_id for wellbeing deletion.", "error")
+            return redirect(request.referrer or url_for("students_list"))
+
+        conn = get_connection()
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                """
+                DELETE FROM wellbeing
+                WHERE student_id = ? AND week = ?
+                """,
+                (student_id, survey_id),
+            )
+            conn.commit()
+
+            if cur.rowcount > 0:
+                flash("Wellbeing entry deleted.", "success")
+            else:
+                flash("Wellbeing entry not found.", "warning")
+        finally:
+            conn.close()
+
         return redirect(request.referrer or url_for("students_list"))
 
     # ------------------------------------------------------------------
@@ -466,13 +522,95 @@ def create_app() -> Flask:
                 flash("Course updated successfully.", "success")
                 return redirect(url_for("courses_list"))
 
-        return render_template("course_form.html", mode="edit", course=course)
+        sessions = course_repo.list_sessions(course.course_id)
+        assignments = course_repo.list_assignments(course.course_id)
+
+        return render_template(
+            "course_form.html",
+            mode="edit",
+            course=course,
+            sessions=sessions,
+            assignments=assignments,
+        )
 
     @app.route("/courses/delete/<int:course_id>", methods=["POST"])
     def delete_course(course_id: int):
         course_repo.delete(course_id)
         flash("Course deleted successfully.", "success")
         return redirect(url_for("courses_list"))
+
+    @app.route("/courses/<int:course_id>/sessions/add", methods=["POST"])
+    def add_course_session(course_id: int):
+        course = course_repo.get(course_id)
+        if not course:
+            flash("Course not found.", "error")
+            return redirect(url_for("courses_list"))
+
+        week_raw = request.form.get("week", "").strip()
+        label = request.form.get("label", "").strip() or None
+
+        try:
+            week = int(week_raw)
+            if week <= 0:
+                raise ValueError
+        except ValueError:
+            flash("Week must be a positive integer.", "error")
+            return redirect(url_for("edit_course", course_id=course_id))
+
+        course_repo.add_session(course_id=course.course_id, week=week, label=label)
+        flash("Session added.", "success")
+        return redirect(url_for("edit_course", course_id=course_id))
+
+    @app.route("/courses/<int:course_id>/sessions/<int:session_id>/delete", methods=["POST"])
+    def delete_course_session(course_id: int, session_id: int):
+        course = course_repo.get(course_id)
+        if not course:
+            flash("Course not found.", "error")
+            return redirect(url_for("courses_list"))
+
+        course_repo.delete_session(session_id)
+        flash("Session deleted.", "success")
+        return redirect(url_for("edit_course", course_id=course_id))
+
+
+    @app.route("/courses/<int:course_id>/assignments/add", methods=["POST"])
+    def add_course_assignment(course_id: int):
+        course = course_repo.get(course_id)
+        if not course:
+            flash("Course not found.", "error")
+            return redirect(url_for("courses_list"))
+
+        week_raw = request.form.get("week", "").strip()
+        title = request.form.get("title", "").strip()
+
+        if not title:
+            flash("Assignment title is required.", "error")
+            return redirect(url_for("edit_course", course_id=course_id))
+
+        try:
+            week = int(week_raw)
+            if week <= 0:
+                raise ValueError
+        except ValueError:
+            flash("Week must be a positive integer.", "error")
+            return redirect(url_for("edit_course", course_id=course_id))
+
+        course_repo.add_assignment(course_id=course.course_id, week=week, title=title)
+        flash("Assignment added.", "success")
+        return redirect(url_for("edit_course", course_id=course_id))
+
+
+    @app.route("/courses/<int:course_id>/assignments/<int:assignment_id>/delete", methods=["POST"])
+    def delete_course_assignment(course_id: int, assignment_id: int):
+        course = course_repo.get(course_id)
+        if not course:
+            flash("Course not found.", "error")
+            return redirect(url_for("courses_list"))
+
+        course_repo.delete_assignment(assignment_id)
+        flash("Assignment deleted.", "success")
+        return redirect(url_for("edit_course", course_id=course_id))
+
 
     # ------------------------------------------------------------------
     # 批量问卷链接 & analytics（内部目前仍直接访问 DB）

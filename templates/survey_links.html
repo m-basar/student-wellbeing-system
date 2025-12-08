@@ -25,7 +25,6 @@
         <table>
             <thead>
                 <tr>
-                    <th>Student Number</th>
                     <th>Name</th>
                     <th>Email</th>
                     <th>Survey Link</th>
@@ -35,7 +34,6 @@
             <tbody>
                 {% for link_info in links %}
                 <tr>
-                    <td><strong>{{ link_info.student_number }}</strong></td>
                     <td>{{ link_info.name }}</td>
                     <td>{{ link_info.email }}</td>
                     <td>

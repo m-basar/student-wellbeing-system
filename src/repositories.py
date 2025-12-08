@@ -191,6 +191,75 @@ class CourseRepository:
         finally:
             conn.close()
 
+    def list_sessions(self, course_id: int) -> List[Session]:
+            conn = get_connection()
+            try:
+                cur = conn.cursor()
+                cur.execute(
+                    """
+                    SELECT session_id, course_id, week, label
+                    FROM sessions
+                    WHERE course_id = ?
+                    ORDER BY week, session_id
+                    """,
+                    (course_id,),
+                )
+                rows = cur.fetchall()
+                return [Session.from_db_row(row) for row in rows]
+            finally:
+                conn.close()
+
+    def add_session(self, course_id: int, week: int, label: Optional[str]) -> Session:
+        session = Session(course_id=course_id, week=week, label=label or None)
+        conn = get_connection()
+        try:
+            models.insert_session(conn, session)
+            return session
+        finally:
+            conn.close()
+
+    def delete_session(self, session_id: int) -> None:
+        conn = get_connection()
+        try:
+            models.delete_session(conn, session_id)
+        finally:
+            conn.close()
+
+    # ---------- Assignments for a course ----------
+
+    def list_assignments(self, course_id: int) -> List[Assignment]:
+        conn = get_connection()
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                """
+                SELECT assignment_id, course_id, week, title
+                FROM assignments
+                WHERE course_id = ?
+                ORDER BY week, assignment_id
+                """,
+                (course_id,),
+            )
+            rows = cur.fetchall()
+            return [Assignment.from_db_row(row) for row in rows]
+        finally:
+            conn.close()
+
+    def add_assignment(self, course_id: int, week: int, title: str) -> Assignment:
+        assignment = Assignment(course_id=course_id, week=week, title=title)
+        conn = get_connection()
+        try:
+            models.insert_assignment(conn, assignment)
+            return assignment
+        finally:
+            conn.close()
+
+    def delete_assignment(self, assignment_id: int) -> None:
+        conn = get_connection()
+        try:
+            models.delete_assignment(conn, assignment_id)
+        finally:
+            conn.close()
 
 class WellbeingRepository:
     """Operations on Wellbeing records."""
@@ -215,27 +284,58 @@ class WellbeingRepository:
             conn.close()
 
     def record_for_student(
-        self,
-        student_id: str,
-        week: int,
-        stress_level: int,
-        sleep_hours: float,
-        mood: Optional[str] = None,
-    ) -> Wellbeing:
-        """Insert a new wellbeing row for a student/week."""
-        wb = Wellbeing(
-            student_id=student_id,
-            week=week,
-            stress_level=stress_level,
-            sleep_hours=sleep_hours,
-            mood=mood,
-        )
-        conn = get_connection()
-        try:
-            models.insert_wellbeing(conn, wb)
-            return wb
-        finally:
-            conn.close()
+            self,
+            student_id: str,
+            week: int,
+            stress_level: int,
+            sleep_hours: float,
+            mood: Optional[str] = None,
+        ) -> Wellbeing:
+            """
+            为某个学生某一周记录/更新 wellbeing：
+            - 如果该 (student_id, week) 已存在，则 UPDATE；
+            - 否则 INSERT 新记录。
+            """
+            wb = Wellbeing(
+                student_id=student_id,
+                week=week,
+                stress_level=stress_level,
+                sleep_hours=sleep_hours,
+                mood=mood,
+            )
+            conn = get_connection()
+            try:
+                cur = conn.cursor()
+
+                # 1) 检查是否已经有这条记录
+                cur.execute(
+                    """
+                    SELECT 1
+                    FROM wellbeing
+                    WHERE student_id = ? AND week = ?
+                    """,
+                    (student_id, week),
+                )
+                exists = cur.fetchone() is not None
+
+                if exists:
+                    # 2) 已有记录 -> UPDATE
+                    cur.execute(
+                        """
+                        UPDATE wellbeing
+                        SET mood = ?, stress_level = ?, sleep_hours = ?
+                        WHERE student_id = ? AND week = ?
+                        """,
+                        (mood, stress_level, sleep_hours, student_id, week),
+                    )
+                else:
+                    # 3) 不存在 -> INSERT 新记录
+                    models.insert_wellbeing(conn, wb)
+
+                conn.commit()
+                return wb
+            finally:
+                conn.close()
 
 
 # ---------------------------------------------------------------------------
@@ -270,39 +370,130 @@ class StudentSubmissionEntry:
 
 class AttendanceRepository:
     """Persistence logic for Attendance records."""
-
-    def list_for_student(self, student_id: str) -> List[StudentAttendanceEntry]:
+    def record_attendance(
+        self,
+        student_id: str,
+        session_id: int,
+        present: bool,
+    ) -> Attendance:
         """
-        List all attendance records for a student with their associated sessions.
+        为某个学生某个 session 记录/更新出勤状态。
+
+        - 如果已有记录，就 UPDATE present；
+        - 如果没有记录，就 INSERT 一条新的 attendance。
         """
         conn = get_connection()
         try:
             cur = conn.cursor()
+
+            # 查是否已有记录
             cur.execute(
                 """
-                SELECT
-                    s.session_id,
-                    s.course_id,
-                    s.week,
-                    s.label,
-                    a.student_id,
-                    a.present
-                FROM attendance a
-                JOIN sessions s ON a.session_id = s.session_id
-                WHERE a.student_id = ?
-                ORDER BY s.week, s.session_id
+                SELECT student_id, session_id, present
+                FROM attendance
+                WHERE student_id = ? AND session_id = ?
                 """,
-                (student_id,),
+                (student_id, session_id),
             )
-            rows = cur.fetchall()
-            results: List[StudentAttendanceEntry] = []
-            for row in rows:
-                session = Session.from_db_row(row)
-                attendance = Attendance.from_db_row(row)
-                results.append(StudentAttendanceEntry(session=session, attendance=attendance))
-            return results
+            row = cur.fetchone()
+
+            if row:
+                # 更新现有记录
+                cur.execute(
+                    """
+                    UPDATE attendance
+                    SET present = ?
+                    WHERE student_id = ? AND session_id = ?
+                    """,
+                    (1 if present else 0, student_id, session_id),
+                )
+            else:
+                # 插入新记录
+                attendance = Attendance(
+                    session_id=session_id,
+                    student_id=student_id,
+                    present=present,
+                )
+                models.insert_attendance(conn, attendance)
+
+            # ⭐ 一定要提交，保证 1→0/0→1 都能生效
+            conn.commit()
+
+            return Attendance(
+                session_id=session_id,
+                student_id=student_id,
+                present=present,
+            )
         finally:
             conn.close()
+
+
+    def list_for_student(self, student_id: str) -> List[StudentAttendanceEntry]:
+            """
+            返回某个学生 *所有已选课程* 下的所有 session，以及该 session 的出勤状态。
+
+            逻辑：
+            1. 从 enrollments 找到该学生选的所有课程。
+            2. JOIN sessions，拿到这些课程的所有 session。
+            3. LEFT JOIN attendance 看这个学生是否有出勤记录。
+            4. 每一行组装为 StudentAttendanceEntry(session, attendance)：
+            - 如果还没有 attendance 记录，则 present=False。
+            """
+            conn = get_connection()
+            try:
+                cur = conn.cursor()
+
+                cur.execute(
+                    """
+                    SELECT
+                        s.session_id,
+                        s.course_id,
+                        s.week,
+                        s.label,
+                        a.student_id AS attendance_student_id,
+                        a.present    AS attendance_present
+                    FROM enrollments e
+                    JOIN sessions s
+                        ON s.course_id = e.course_id
+                    LEFT JOIN attendance a
+                        ON a.session_id = s.session_id
+                    AND a.student_id = ?
+                    WHERE e.student_id = ?
+                    ORDER BY s.course_id, s.week, s.session_id
+                    """,
+                    (student_id, student_id),
+                )
+                rows = cur.fetchall()
+
+                results: List[StudentAttendanceEntry] = []
+                for row in rows:
+                    # Session 使用实体的 from_db_row（会带 course_id）
+                    session = Session.from_db_row(row)
+
+                    # 如果没有 attendance 记录，则默认 present=False
+                    if row["attendance_student_id"] is None:
+                        attendance = Attendance(
+                            session_id=session.session_id,
+                            student_id=student_id,
+                            present=False,
+                        )
+                    else:
+                        attendance = Attendance(
+                            session_id=session.session_id,
+                            student_id=row["attendance_student_id"],
+                            present=bool(row["attendance_present"]),
+                        )
+
+                    results.append(
+                        StudentAttendanceEntry(
+                            session=session,
+                            attendance=attendance,
+                        )
+                    )
+
+                return results
+            finally:
+                conn.close()
 
     def add_for_student(self, student_id: str, date_str: str, present: bool) -> Attendance:
         """
@@ -387,31 +578,71 @@ class AttendanceRepository:
 
 class SubmissionRepository:
     """Persistence logic for assignment submissions."""
-
-    def list_for_student(self, student_id: str) -> List[StudentSubmissionEntry]:
+    def record_submission(
+        self,
+        student_id: str,
+        assignment_id: int,
+        submitted: bool,
+        mark: Optional[float] = None,
+    ) -> Submission:
         """
-        List all assignments for the student's course and their submission status.
+        为某个学生某个 assignment 记录/更新提交情况。
+
+        - 如果已有记录，则 UPDATE；
+        - 如果没有，则 INSERT。
         """
         conn = get_connection()
         try:
             cur = conn.cursor()
 
-            # Determine student's course (simple 1-course assumption)
+            # 先查是否已有记录
             cur.execute(
                 """
-                SELECT course_id
-                FROM enrollments
-                WHERE student_id = ?
-                LIMIT 1
+                SELECT student_id, assignment_id, submitted, mark
+                FROM submissions
+                WHERE student_id = ? AND assignment_id = ?
                 """,
-                (student_id,),
+                (student_id, assignment_id),
             )
             row = cur.fetchone()
-            if row is None:
-                return []
-            course_id = row["course_id"]
 
-            # LEFT JOIN assignments with submissions for this student
+            if row:
+                # 更新现有记录
+                cur.execute(
+                    """
+                    UPDATE submissions
+                    SET submitted = ?, mark = ?
+                    WHERE student_id = ? AND assignment_id = ?
+                    """,
+                    (1 if submitted else 0, mark, student_id, assignment_id),
+                )
+            else:
+                # 新建记录
+                submission = Submission(
+                    student_id=student_id,
+                    assignment_id=assignment_id,
+                    submitted=submitted,
+                    mark=mark,
+                )
+                models.insert_submission(conn, submission)
+
+            # ⭐ 关键：无论是 UPDATE 还是 INSERT，都确保提交事务
+            conn.commit()
+
+            return Submission(
+                student_id=student_id,
+                assignment_id=assignment_id,
+                submitted=submitted,
+                mark=mark,
+            )
+        finally:
+            conn.close()
+
+    def list_for_student(self, student_id: str) -> List[StudentSubmissionEntry]:
+        conn = get_connection()
+        try:
+            cur = conn.cursor()
+
             cur.execute(
                 """
                 SELECT
@@ -422,14 +653,16 @@ class SubmissionRepository:
                     s.student_id,
                     s.submitted,
                     s.mark
-                FROM assignments a
+                FROM enrollments e
+                JOIN assignments a
+                    ON a.course_id = e.course_id
                 LEFT JOIN submissions s
                     ON s.assignment_id = a.assignment_id
-                    AND s.student_id = ?
-                WHERE a.course_id = ?
-                ORDER BY a.week, a.assignment_id
+                AND s.student_id = e.student_id
+                WHERE e.student_id = ?
+                ORDER BY a.course_id, a.week, a.assignment_id
                 """,
-                (student_id, course_id),
+                (student_id,),
             )
             rows = cur.fetchall()
             results: List[StudentSubmissionEntry] = []

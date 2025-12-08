@@ -5,9 +5,7 @@
 {% block content %}
 <div class="card">
     <h1>{% if mode == 'add' %}Add New Student{% else %}Edit Student{% endif %}</h1>
-    
-    {# 显示 Student ID（原来的 student_number） #}
-    {% if student and student.student_id %}
+
     <p style="background: #e8f4f8; padding: 10px; border-radius: 4px; margin-bottom: 20px;">
         <strong>Student ID:</strong>
         <span style="font-size: 1.2em; color: #0066cc;">{{ student.student_id }}</span>

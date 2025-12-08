@@ -12,23 +12,42 @@
     <h2 style="margin-top: 1rem;">Add wellbeing entry</h2>
     <form method="post" style="max-width: 500px; margin-top: 1rem;">
         <div class="form-group">
-            <label for="week_number">Week number (1–52)</label>
-            <input type="number" id="week_number" name="week_number" min="1" max="52" required>
+            <label for="week_number">Week number (1-52)</label>
+            <input type="number"
+                   id="week_number"
+                   name="week_number"
+                   min="1"
+                   max="52"
+                   required>
         </div>
 
         <div class="form-group">
-            <label for="stress_level">Stress level (1–5)</label>
-            <input type="number" id="stress_level" name="stress_level" min="1" max="5" required>
+            <label for="stress_level">Stress level (1-5)</label>
+            <select id="stress_level" name="stress_level" required>
+                <option value="1">1 - Very low</option>
+                <option value="2">2 - Low</option>
+                <option value="3">3 - Moderate</option>
+                <option value="4">4 - High</option>
+                <option value="5">5 - Very high</option>
+            </select>
         </div>
 
         <div class="form-group">
-            <label for="sleep_hours">Sleep hours (per night, average)</label>
-            <input type="number" id="sleep_hours" name="sleep_hours" step="0.1">
+            <label for="sleep_hours">Average sleep hours per night</label>
+            <input type="number"
+                   id="sleep_hours"
+                   name="sleep_hours"
+                   min="0"
+                   max="24"
+                   step="0.5">
         </div>
 
         <div class="form-group">
             <label for="mood">Mood / notes</label>
-            <input type="text" id="mood" name="mood" placeholder="Optional short note (e.g. tired, anxious, okay)">
+            <input type="text"
+                   id="mood"
+                   name="mood"
+                   placeholder="Optional short note (e.g. tired, anxious, okay)">
         </div>
 
         <button type="submit" class="btn">Add entry</button>
@@ -52,15 +71,16 @@
             <tbody>
             {% for w in surveys %}
                 <tr>
-                    <td>{{ w.week_number }}</td>
+                    <td>{{ w.week }}</td>
                     <td>{{ w.stress_level }}</td>
                     <td>{{ w.sleep_hours if w.sleep_hours is not none else 'N/A' }}</td>
                     <td>{{ w.mood or '—' }}</td>
                     <td class="action-buttons">
                         <form method="post"
-                              action="{{ url_for('delete_wellbeing', survey_id=w.survey_id) }}"
-                              onsubmit="return confirm('Delete this wellbeing entry?');"
-                              style="display:inline;">
+                            action="{{ url_for('delete_wellbeing', survey_id=w.week) }}"
+                            onsubmit="return confirm('Delete this wellbeing entry?');"
+                            style="display:inline;">
+                            <input type="hidden" name="student_id" value="{{ student.student_id }}">
                             <button type="submit" class="btn btn-small btn-danger">Delete</button>
                         </form>
                     </td>

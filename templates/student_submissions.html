@@ -6,78 +6,74 @@
 <div class="card">
     <h1>Submission Records for {{ student.first_name }} {{ student.last_name }}</h1>
     <a href="{{ url_for('students_list') }}" class="btn btn-secondary">← Back to Students</a>
-    
-    <h2 style="margin-top: 2rem;">Add Submission Record</h2>
-    <form method="post" style="max-width: 600px; margin-top: 1rem;">
-        <div class="form-group">
-            <label for="coursework_name">Coursework Name *</label>
-            <input type="text" id="coursework_name" name="coursework_name" required>
-        </div>
-        
-        <div class="form-group">
-            <label for="deadline">Deadline *</label>
-            <input type="date" id="deadline" name="deadline" required>
-        </div>
-        
-        <div class="form-group">
-            <label for="submitted_date">Submitted Date</label>
-            <input type="date" id="submitted_date" name="submitted_date">
-        </div>
-        
-        <div class="form-group">
-            <label for="on_time">Submitted On Time?</label>
-            <select id="on_time" name="on_time" required>
-                <option value="1">Yes</option>
-                <option value="0">No</option>
-            </select>
-        </div>
-        
-        <button type="submit" class="btn">Add Record</button>
-    </form>
 </div>
 
 <div class="card">
-    <h2>Existing Records</h2>
+    <h2>Submission Status</h2>
+    <p style="color:#666; margin-bottom: 1rem;">
+        Click the button in each row to toggle whether the student has submitted that assignment.
+    </p>
+
     {% if submissions %}
         <table>
             <thead>
-                <tr>
-                    <th>Coursework</th>
-                    <th>Deadline</th>
-                    <th>Submitted</th>
-                    <th>On Time?</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for sub in submissions %}
-                <tr>
-                    <td>{{ sub.coursework_name }}</td>
-                    <td>{{ sub.deadline }}</td>
-                    <td>{{ sub.submitted_date or 'Not submitted' }}</td>
-                    <td>
-                        {% if sub.on_time %}
-                            <span style="color: #28a745; font-weight: bold;">✔ Yes</span>
+    <tr>
+        <th>Week</th>
+        <th>Assignment</th>
+        <th>Course</th>   {# 新增 #}
+        <th>Submitted?</th>
+        <th>Toggle</th>
+    </tr>
+        </thead>
+        <tbody>
+            {% for sub in submissions %}
+            <tr>
+                <td>{{ sub.assignment.week }}</td>
+                <td>{{ sub.assignment.title }}</td>
+                <td>
+                    {% set cid = sub.assignment.course_id %}
+                    {% if courses_by_id and courses_by_id.get(cid) %}
+                        {{ courses_by_id[cid].name }}
+                        {% if courses_by_id[cid].department %}
+                            ({{ courses_by_id[cid].department }})
+                        {% endif %}
+                    {% else %}
+                        Course #{{ cid }}
+                    {% endif %}
+                </td>
+                <td>
+                    {% if sub.submission.submitted %}
+                        <span style="color: #28a745; font-weight: bold;">✔ Submitted</span>
+                    {% else %}
+                        <span style="color: #dc3545; font-weight: bold;">✘ Not submitted</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <form method="post"
+                        action="{{ url_for('student_submissions', student_id=student.student_id) }}"
+                        style="display:inline;">
+                        <input type="hidden" name="assignment_id"
+                            value="{{ sub.assignment.assignment_id }}">
+
+                        {% if sub.submission.submitted %}
+                            <input type="hidden" name="submitted" value="0">
+                            <button type="submit" class="btn btn-small btn-danger">
+                                Mark as Not Submitted
+                            </button>
                         {% else %}
-                            <span style="color: #dc3545; font-weight: bold;">✘ No</span>
+                            <input type="hidden" name="submitted" value="1">
+                            <button type="submit" class="btn btn-small btn-success">
+                                Mark as Submitted
+                            </button>
                         {% endif %}
-                    </td>
-                    <td>
-                        {% if session.get('role') in ['admin', 'course_leader'] %}
-                        <form method="post"
-                              action="{{ url_for('delete_submission', submission_id=sub.submission_id) }}"
-                              style="display:inline;"
-                              onsubmit="return confirm('Delete this record?');">
-                            <button type="submit" class="btn btn-small btn-danger">Delete</button>
-                        </form>
-                        {% endif %}
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
         </table>
     {% else %}
-        <p>No submission records yet.</p>
+        <p>This student has no assignments for their enrolled course yet.</p>
     {% endif %}
 </div>
 {% endblock %}

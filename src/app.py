@@ -47,17 +47,62 @@ except ImportError:  # Fallback for running as `python src/app.py`
     )
 
 
+# Define permissions based on role
+def get_permissions(role: str = None) -> dict:
+    """
+    Return permissions dict based on user role.
+    If role is None or unrecognized, return limited permissions.
+    """
+    if role == "wellbeing_officer":
+        # Wellbeing officers have full access
+        return {
+            "view_student_identity": True,
+            "view_all_data": True,
+            "modify_data": True,
+            "can_modify_students": True,
+            "view_analytics": True,
+            "can_send_surveys": True,
+            "view_individual_reports": True,
+            "view_group_reports": True,
+            "view_attendance_analytics": True,
+            "view_stress_analytics": True,
+            "view_submission_analytics": True,
+        }
+    elif role == "course_leader":
+        # Course leaders can only see attendance and submission analytics
+        return {
+            "view_student_identity": True,
+            "view_all_data": False,
+            "modify_data": False,
+            "can_modify_students": False,
+            "view_analytics": True,
+            "can_send_surveys": False,
+            "view_individual_reports": False,
+            "view_group_reports": False,
+            "view_attendance_analytics": True,
+            "view_stress_analytics": False,
+            "view_submission_analytics": True,
+        }
+    else:
+        # Default: no permissions
+        return {
+            "view_student_identity": False,
+            "view_all_data": False,
+            "modify_data": False,
+            "can_modify_students": False,
+            "view_analytics": False,
+            "can_send_surveys": False,
+            "view_individual_reports": False,
+            "view_group_reports": False,
+            "view_attendance_analytics": False,
+            "view_stress_analytics": False,
+            "view_submission_analytics": False,
+        }
+
+
 # 一个全开放的 permissions，兼容模板但不做权限控制
-FULL_PERMISSIONS = {
-    "view_student_identity": True,
-    "view_all_data": True,
-    "modify_data": True,
-    "can_modify_students": True,
-    "view_analytics": True,
-    "can_send_surveys": True,
-    "view_individual_reports": True,
-    "view_group_reports": True,
-}
+FULL_PERMISSIONS = get_permissions("wellbeing_officer")
+
 
 
 def login_required(f):
@@ -183,7 +228,8 @@ def create_app() -> Flask:
         # Redirect to login if user is not authenticated
         if "username" not in session:
             return redirect(url_for("login"))
-        permissions = FULL_PERMISSIONS
+        user_role = session.get("role")
+        permissions = get_permissions(user_role)
         return render_template("index.html", permissions=permissions)
 
     # ------------------------------------------------------------------
@@ -192,7 +238,8 @@ def create_app() -> Flask:
     @app.route("/students")
     @login_required
     def students_list():
-        permissions = FULL_PERMISSIONS
+        user_role = session.get("role")
+        permissions = get_permissions(user_role)
         students = student_repo.list_all()
         return render_template("students.html", students=students, permissions=permissions)
 
@@ -649,7 +696,9 @@ def create_app() -> Flask:
     @app.route("/analytics")
     @login_required
     def analytics_view():
-        permissions = FULL_PERMISSIONS
+        # Get permissions based on user's role
+        user_role = session.get("role")
+        permissions = get_permissions(user_role)
 
         attendance = analytics.get_average_attendance_per_student()
         high_stress = analytics.get_high_stress_students()

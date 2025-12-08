@@ -1,72 +1,104 @@
-{% extends "layout.html" %}
-
-{% block title %}Students - Student Wellbeing System{% endblock %}
-
-{% block content %}
+{% extends "layout.html" %} {% block title %}Students - Student Wellbeing
+System{% endblock %} {% block content %}
 <div class="card">
-    <h1>Students</h1>
-    
-    <div style="display: flex; gap: 10px; margin-bottom: 20px;">
-        {% if permissions.get('can_modify_students') %}
-        <a href="{{ url_for('add_student') }}" class="btn">➕ Add New Student</a>
-        {% endif %}
-        
-        {% if permissions.get('can_send_surveys') %}
-        <a href="{{ url_for('send_surveys') }}" class="btn" style="background: #28a745;">
-            📧 Generate Survey Links
-        </a>
-        {% endif %}
-    </div>
-    
-    {% if students %}
-        <table>
-            <thead>
-                <tr>
-                    <th>Student ID</th>
-                    {% if permissions.get('view_student_identity') %}
-                    <th>Name</th>
-                    {% endif %}
-                    <th>Year of Study</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for student in students %}
-                <tr>
-                    <!-- 实体里是 student_id，而不是 student_number -->
-                    <td><strong>{{ student.student_id }}</strong></td>
+  <h1>Students</h1>
 
-                    {% if permissions.get('view_student_identity') %}
-                    <td>{{ student.first_name }} {{ student.last_name }}</td>
-                    {% endif %}
-
-                    <td>{{ student.year_of_study or 'N/A' }}</td>
-
-                    <td class="action-buttons">
-                        {% if permissions.get('view_individual_reports') %}
-                        <a href="{{ url_for('individual_report', student_id=student.student_id) }}" class="btn btn-small" style="background: #17a2b8;">📋 Report</a>
-                        {% endif %}
-                        
-                        {% if permissions.get('can_modify_students') %}
-                        <a href="{{ url_for('edit_student', student_id=student.student_id) }}" class="btn btn-small btn-secondary">Edit</a>
-                        {% endif %}
-                        
-                        <a href="{{ url_for('student_wellbeing', student_id=student.student_id) }}" class="btn btn-small">Wellbeing</a>
-                        <a href="{{ url_for('student_attendance', student_id=student.student_id) }}" class="btn btn-small">Attendance</a>
-                        <a href="{{ url_for('student_submissions', student_id=student.student_id) }}" class="btn btn-small">Submissions</a>
-                        
-                        {% if permissions.get('can_modify_students') %}
-                        <form method="post" action="{{ url_for('delete_student', student_id=student.student_id) }}" style="display:inline;" onsubmit="return confirm('Are you sure you want to delete this student?');">
-                            <button type="submit" class="btn btn-small btn-danger">Delete</button>
-                        </form>
-                        {% endif %}
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    {% else %}
-        <p style="margin-top: 1rem;">No students found. <a href="{{ url_for('add_student') }}">Add your first student</a>.</p>
+  <div style="display: flex; gap: 10px; margin-bottom: 20px">
+    {% if permissions.get('can_modify_students') %}
+    <a href="{{ url_for('add_student') }}" class="btn">➕ Add New Student</a>
+    {% endif %} {% if permissions.get('can_send_surveys') %}
+    <a
+      href="{{ url_for('send_surveys') }}"
+      class="btn"
+      style="background: #28a745"
+    >
+      📧 Generate Survey Links
+    </a>
     {% endif %}
+  </div>
+
+  {% if students %}
+  <table>
+    <thead>
+      <tr>
+        <th>Student ID</th>
+        {% if permissions.get('view_student_identity') %}
+        <th>Name</th>
+        {% endif %}
+        <th>Year of Study</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for student in students %}
+      <tr>
+        <!-- 实体里是 student_id，而不是 student_number -->
+        <td><strong>{{ student.student_id }}</strong></td>
+
+        {% if permissions.get('view_student_identity') %}
+        <td>{{ student.first_name }} {{ student.last_name }}</td>
+        {% endif %}
+
+        <td>{{ student.year_of_study or 'N/A' }}</td>
+
+        <td class="action-buttons">
+          {% if permissions.get('view_individual_reports') %}
+          <a
+            href="{{ url_for('individual_report', student_id=student.student_id) }}"
+            class="btn btn-small"
+            style="background: #17a2b8"
+            >📋 Report</a
+          >
+          {% endif %}
+
+          <a
+            href="{{ url_for('edit_student', student_id=student.student_id) }}"
+            class="btn btn-small btn-secondary"
+            >Edit</a
+          >
+
+          {% if permissions.get('view_all_data') or
+          permissions.get('can_modify_students') %}
+          <a
+            href="{{ url_for('student_wellbeing', student_id=student.student_id) }}"
+            class="btn btn-small"
+            >Wellbeing</a
+          >
+          {% endif %}
+
+          <a
+            href="{{ url_for('student_attendance', student_id=student.student_id) }}"
+            class="btn btn-small"
+            >Attendance</a
+          >
+          <a
+            href="{{ url_for('student_submissions', student_id=student.student_id) }}"
+            class="btn btn-small"
+            >Submissions</a
+          >
+
+          {% if permissions.get('can_modify_students') %}
+          <form
+            method="post"
+            action="{{ url_for('delete_student', student_id=student.student_id) }}"
+            style="display: inline"
+            onsubmit="return confirm('Are you sure you want to delete this student?');"
+          >
+            <button type="submit" class="btn btn-small btn-danger">
+              Delete
+            </button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p style="margin-top: 1rem">
+    No students found.
+    <a href="{{ url_for('add_student') }}">Add your first student</a>.
+  </p>
+  {% endif %}
 </div>
 {% endblock %}

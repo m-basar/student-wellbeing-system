@@ -1,7 +1,7 @@
 # models.py
 from __future__ import annotations
 import sqlite3
-from entities import *
+from .entities import *
 from typing import Optional
 
 

@@ -264,7 +264,26 @@ def create_app() -> Flask:
     def students_list():
         user_role = session.get("role")
         permissions = get_permissions(user_role)
-        students = student_repo.list_all()
+        
+        # Get search query from request args
+        search_query = request.args.get("search", "").strip()
+        
+        # Get all students
+        all_students = student_repo.list_all()
+        
+        # Filter students if search query exists
+        if search_query:
+            search_lower = search_query.lower()
+            students = [
+                s for s in all_students
+                if search_lower in s.student_id.lower()
+                or search_lower in s.first_name.lower()
+                or search_lower in s.last_name.lower()
+                or search_lower in f"{s.first_name} {s.last_name}".lower()
+            ]
+        else:
+            students = all_students
+            
         return render_template("students.html", students=students, permissions=permissions)
 
     @app.route("/students/add", methods=["GET", "POST"])

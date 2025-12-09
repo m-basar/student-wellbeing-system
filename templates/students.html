@@ -3,6 +3,24 @@ System{% endblock %} {% block content %}
 <div class="card">
   <h1>Students</h1>
 
+  <!-- Search Bar -->
+  <div style="margin-bottom: 20px;">
+    <form method="GET" action="{{ url_for('students_list') }}" style="display: flex; gap: 10px; align-items: center;">
+      <input 
+        type="text" 
+        name="search" 
+        placeholder="🔍 Search by Student ID or Name..." 
+        value="{{ request.args.get('search', '') }}"
+        style="flex: 1; padding: 10px 15px; border: 2px solid #e1e8ed; border-radius: 6px; font-size: 15px;"
+      >
+      <button type="submit" class="btn" style="background: #667eea;">Search</button>
+      {% if request.args.get('search') %}
+      <a href="{{ url_for('students_list') }}" class="btn" style="background: #6c757d;">Clear</a>
+      {% endif %}
+    </form>
+  </div>
+
+
   <div style="display: flex; gap: 10px; margin-bottom: 20px">
     {% if permissions.get('can_modify_students') %}
     <a

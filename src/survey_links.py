@@ -8,8 +8,9 @@ except ImportError:
 
 def create_survey_token(student_id: str, expires_days: int = 7) -> str:
     """
-    现在 students.student_id 是 TEXT 类型，所以这里用 str 会更自然。
-    expires_days 暂时只用于查询中过滤 7 天内（见 validate_survey_token）。
+    Since students.student_id is now of type TEXT, using str here is more natural.
+    expires_days is currently only used to filter tokens within 7 days 
+    in the query (see validate_survey_token).
     """
     token = generate_survey_token()
 
@@ -38,8 +39,9 @@ def generate_survey_link(student_id: str, base_url: str) -> str:
 
 def generate_bulk_survey_links(base_url: str) -> dict:
     """
-    按当前 schema 生成所有有 email 的学生的问卷链接。
-    不再依赖 student_number 字段。
+    Generate survey links for all students who have an email,
+    based on the current schema.
+    No longer depends on the student_number field.
     """
     conn = get_connection()
     cursor = conn.cursor()
@@ -95,7 +97,7 @@ def generate_bulk_survey_links(base_url: str) -> dict:
 
 def validate_survey_token(token: str) -> str | None:
     """
-    返回 student_id（TEXT），保持和 app.py 中的使用方式一致。
+    Return the student_id (TEXT), consistent with how it's used in app.py.
     """
     conn = get_connection()
     cursor = conn.cursor()

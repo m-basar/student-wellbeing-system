@@ -1,0 +1,140 @@
+{% extends "layout.html" %}
+
+{% block title %}{{ mode|title }} Course{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>{% if mode == 'add' %}Add New Course{% else %}Edit Course{% endif %}</h1>
+    
+    <form method="post" style="max-width: 600px; margin-bottom: 1.5rem;">
+        <div class="form-group">
+            <label for="course_name">Course Name *</label>
+            <input type="text" id="course_name" name="course_name" 
+                   value="{{ course.name if course else '' }}" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="department">Department</label>
+            <input type="text" id="department" name="department" 
+                   value="{{ course.department if course else '' }}">
+        </div>
+        
+        <div class="form-group">
+            <button type="submit" class="btn">
+                {% if mode == 'add' %}Create Course{% else %}Update Course{% endif %}
+            </button>
+            <a href="{{ url_for('courses_list') }}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+
+{# 只有编辑已有课程时才展示 session / assignment 管理 #}
+{% if course %}
+<div class="card">
+    <h2>Sessions for {{ course.name }}</h2>
+    <p style="color:#666; margin-bottom: 0.75rem;">
+        Sessions define the teaching weeks for this course. Attendance will be tracked per session.
+    </p>
+
+    <form method="post"
+          action="{{ url_for('add_course_session', course_id=course.course_id) }}"
+          style="display:flex; flex-wrap:wrap; gap: 1rem; align-items:flex-end; margin-bottom:1rem; max-width:600px;">
+        <div class="form-group" style="flex:1 1 120px;">
+            <label for="week">Week *</label>
+            <input type="number" id="week" name="week" min="1" required>
+        </div>
+        <div class="form-group" style="flex:2 1 220px;">
+            <label for="label">Session Label / Name</label>
+            <input type="text" id="label" name="label" placeholder="e.g. Week 1 Lecture">
+        </div>
+        <button type="submit" class="btn">Add Session</button>
+    </form>
+
+    {% if sessions %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Week</th>
+                    <th>Label</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in sessions %}
+                <tr>
+                    <td>{{ s.week }}</td>
+                    <td>{{ s.label or ('Session ' ~ s.session_id) }}</td>
+                    <td>
+                        <form method="post"
+                              action="{{ url_for('delete_course_session',
+                                                 course_id=course.course_id,
+                                                 session_id=s.session_id) }}"
+                              style="display:inline;"
+                              onsubmit="return confirm('Delete this session? This will also remove attendance records for this session.');">
+                            <button type="submit" class="btn btn-small btn-danger">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No sessions defined yet for this course.</p>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2>Assignments for {{ course.name }}</h2>
+    <p style="color:#666; margin-bottom: 0.75rem;">
+        Assignments are linked to weeks. Submission status is tracked per student per assignment.
+    </p>
+
+    <form method="post"
+          action="{{ url_for('add_course_assignment', course_id=course.course_id) }}"
+          style="display:flex; flex-wrap:wrap; gap: 1rem; align-items:flex-end; margin-bottom:1rem; max-width:600px;">
+        <div class="form-group" style="flex:1 1 120px;">
+            <label for="assignment_week">Week *</label>
+            <input type="number" id="assignment_week" name="week" min="1" required>
+        </div>
+        <div class="form-group" style="flex:2 1 220px;">
+            <label for="title">Assignment Title *</label>
+            <input type="text" id="title" name="title" placeholder="e.g. Essay 1" required>
+        </div>
+        <button type="submit" class="btn">Add Assignment</button>
+    </form>
+
+    {% if assignments %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Week</th>
+                    <th>Title</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in assignments %}
+                <tr>
+                    <td>{{ a.week }}</td>
+                    <td>{{ a.title }}</td>
+                    <td>
+                        <form method="post"
+                              action="{{ url_for('delete_course_assignment',
+                                                 course_id=course.course_id,
+                                                 assignment_id=a.assignment_id) }}"
+                              style="display:inline;"
+                              onsubmit="return confirm('Delete this assignment? This will also remove submission records for this assignment.');">
+                            <button type="submit" class="btn btn-small btn-danger">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No assignments defined yet for this course.</p>
+    {% endif %}
+</div>
+{% endif %}
+
+{% endblock %}

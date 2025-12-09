@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wellbeing Survey</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .student-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 25px;
+            border-left: 4px solid #667eea;
+        }
+        .student-info strong {
+            color: #667eea;
+        }
+        .form-group {
+            margin-bottom: 25px;
+        }
+        label {
+            display: block;
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 10px;
+            font-size: 15px;
+        }
+        input[type="number"],
+        select,
+        textarea {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e1e8ed;
+            border-radius: 6px;
+            font-size: 15px;
+            font-family: inherit;
+            transition: border-color 0.3s;
+        }
+        input[type="number"]:focus,
+        select:focus,
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+        .stress-levels {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .stress-level {
+            flex: 1;
+            text-align: centre;
+            padding: 15px 10px;
+            border: 2px solid #e1e8ed;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 24px;
+        }
+        .stress-level:hover {
+            border-color: #667eea;
+            background: #f8f9ff;
+        }
+        .stress-level.selected {
+            border-color: #667eea;
+            background: #667eea;
+            color: white;
+        }
+        .stress-label {
+            font-size: 12px;
+            margin-top: 5px;
+            color: #666;
+        }
+        .stress-level.selected .stress-label {
+            color: white;
+        }
+        input[type="radio"] {
+            display: none;
+        }
+        .btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+        .privacy-notice {
+            margin-top: 20px;
+            padding: 15px;
+            background: #fff3cd;
+            border-radius: 6px;
+            font-size: 13px;
+            color: #856404;
+            line-height: 1.6;
+        }
+        .privacy-notice strong {
+            display: block;
+            margin-bottom: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧠 Wellbeing Survey</h1>
+        <p class="subtitle">
+            Your wellbeing matters to us. This anonymous survey helps us to understand how you are feeling and to improve the support we provide.
+        </p>
+        
+        <div class="student-info">
+            <strong>Student:</strong> {{ student.first_name }} {{ student.last_name }}<br>
+            <strong>Week:</strong> {{ week_number }}
+        </div>
+        
+        <form method="POST">
+            <div class="form-group">
+                <label>How stressed have you felt this week? *</label>
+                <div class="stress-levels">
+                    {% for level in range(1, 6) %}
+                    <label class="stress-level" for="stress{{ level }}">
+                        <input type="radio" id="stress{{ level }}" name="stress_level" value="{{ level }}" required>
+                        <div class="emoji">
+                            {% if level == 1 %}😊
+                            {% elif level == 2 %}🙂
+                            {% elif level == 3 %}😐
+                            {% elif level == 4 %}😟
+                            {% else %}😰
+                            {% endif %}
+                        </div>
+                        <div class="stress-label">Level {{ level }}</div>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="sleep_hours">Average hours of sleep per night (optional)</label>
+                <input
+                    type="number"
+                    id="sleep_hours"
+                    name="sleep_hours"
+                    min="0"
+                    max="24"
+                    step="0.5"
+                    placeholder="for example, 7.5">
+            </div>
+            
+            <div class="form-group">
+                <label for="mood">How would you describe your mood this week? (optional)</label>
+                <textarea
+                    id="mood"
+                    name="mood"
+                    placeholder="You can briefly describe how you have been feeling this week..."></textarea>
+            </div>
+            
+            <button type="submit" class="btn">Submit survey</button>
+        </form>
+        
+        <div class="privacy-notice">
+            <strong>🔒 Privacy and confidentiality</strong>
+            Your responses are submitted anonymously via this secure link. Course leaders may review overall patterns in the data to offer appropriate support.
+            Wellbeing officers only see anonymised statistics (for example, Student #{{ student.student_id }}) rather than your name or contact details.
+        </div>
+    </div>
+    
+    <script>
+        // Add interactivity to stress level selection
+        document.querySelectorAll('.stress-level').forEach(label => {
+            label.addEventListener('click', function () {
+                document.querySelectorAll('.stress-level').forEach(l => l.classList.remove('selected'));
+                this.classList.add('selected');
+            });
+        });
+    </script>
+</body>
+</html>

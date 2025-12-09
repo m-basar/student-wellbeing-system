@@ -1,0 +1,79 @@
+{% extends "layout.html" %}
+
+{% block title %}Submissions - {{ student.first_name }} {{ student.last_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>Submission Records for {{ student.first_name }} {{ student.last_name }}</h1>
+    <a href="{{ url_for('students_list') }}" class="btn btn-secondary">← Back to Students</a>
+</div>
+
+<div class="card">
+    <h2>Submission Status</h2>
+    <p style="color:#666; margin-bottom: 1rem;">
+        Click the button in each row to toggle whether the student has submitted that assignment.
+    </p>
+
+    {% if submissions %}
+        <table>
+            <thead>
+    <tr>
+        <th>Week</th>
+        <th>Assignment</th>
+        <th>Course</th>   {# 新增 #}
+        <th>Submitted?</th>
+        <th>Toggle</th>
+    </tr>
+        </thead>
+        <tbody>
+            {% for sub in submissions %}
+            <tr>
+                <td>{{ sub.assignment.week }}</td>
+                <td>{{ sub.assignment.title }}</td>
+                <td>
+                    {% set cid = sub.assignment.course_id %}
+                    {% if courses_by_id and courses_by_id.get(cid) %}
+                        {{ courses_by_id[cid].name }}
+                        {% if courses_by_id[cid].department %}
+                            ({{ courses_by_id[cid].department }})
+                        {% endif %}
+                    {% else %}
+                        Course #{{ cid }}
+                    {% endif %}
+                </td>
+                <td>
+                    {% if sub.submission.submitted %}
+                        <span style="color: #28a745; font-weight: bold;">✔ Submitted</span>
+                    {% else %}
+                        <span style="color: #dc3545; font-weight: bold;">✘ Not submitted</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <form method="post"
+                        action="{{ url_for('student_submissions', student_id=student.student_id) }}"
+                        style="display:inline;">
+                        <input type="hidden" name="assignment_id"
+                            value="{{ sub.assignment.assignment_id }}">
+
+                        {% if sub.submission.submitted %}
+                            <input type="hidden" name="submitted" value="0">
+                            <button type="submit" class="btn btn-small btn-danger">
+                                Mark as Not Submitted
+                            </button>
+                        {% else %}
+                            <input type="hidden" name="submitted" value="1">
+                            <button type="submit" class="btn btn-small btn-success">
+                                Mark as Submitted
+                            </button>
+                        {% endif %}
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        </table>
+    {% else %}
+        <p>This student has no assignments for their enrolled course yet.</p>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,421 @@
+{% extends "layout.html" %}
+
+{% block title %}Individual Report - {{ student.first_name }} {{ student.last_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>📋 Individual Student Report</h1>
+    <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin-top: 15px; border-left: 4px solid #667eea;">
+        <h2 style="margin-bottom: 15px; color: #333;">{{ student.first_name }} {{ student.last_name }}</h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+            <div>
+                <strong style="color: #667eea;">Student ID:</strong><br>
+                <span style="font-size: 1.2em; font-weight: bold;">{{ student.student_id }}</span>
+            </div>
+            <div>
+                <strong style="color: #667eea;">Email:</strong><br>
+                {{ student.email or 'N/A' }}
+            </div>
+            <div>
+                <strong style="color: #667eea;">Year of Study:</strong><br>
+                {{ student.year_of_study or 'N/A' }}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Key Metrics Summary -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-bottom: 30px;">
+    {% if permissions.get('view_attendance_analytics') %}
+    <div class="card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
+        <h3 style="color: white; margin-bottom: 10px;">📊 Attendance Rate</h3>
+        <div style="font-size: 3em; font-weight: bold; margin: 20px 0;">
+            {{ "%.1f%%"|format(attendance_rate) }}
+        </div>
+        <p style="opacity: 0.9; margin: 0;">
+            {{ attendance|length }} total sessions
+        </p>
+    </div>
+    {% endif %}
+    
+    {% if permissions.get('view_submission_analytics') %}
+    <div class="card" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); color: white;">
+        <h3 style="color: white; margin-bottom: 10px;">📝 Submission Rate</h3>
+        <div style="font-size: 3em; font-weight: bold; margin: 20px 0;">
+            {{ "%.1f%%"|format(submission_rate) }}
+        </div>
+        <p style="opacity: 0.9; margin: 0;">
+            {{ submissions|length }} assignments
+        </p>
+    </div>
+    {% endif %}
+    
+    {% if permissions.get('view_stress_analytics') %}
+    <div class="card" style="background: linear-gradient(135deg, #ee0979 0%, #ff6a00 100%); color: white;">
+        <h3 style="color: white; margin-bottom: 10px;">🧠 Average Stress</h3>
+        <div style="font-size: 3em; font-weight: bold; margin: 20px 0;">
+            {% if surveys %}
+                {{ "%.1f"|format(avg_stress) }}/5
+            {% else %}
+                N/A
+            {% endif %}
+        </div>
+        <p style="opacity: 0.9; margin: 0;">
+            {{ surveys|length }} wellbeing surveys completed
+        </p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Visualizations -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr)); gap: 20px; margin-bottom: 30px;">
+    {% if permissions.get('view_stress_analytics') %}
+    <div class="card">
+        <h3>📈 Stress Level Trend</h3>
+        <canvas id="stressChart" style="max-height: 300px;"></canvas>
+    </div>
+    {% endif %}
+    
+    {% if permissions.get('view_attendance_analytics') %}
+    <div class="card">
+        <h3>📊 Attendance Pattern</h3>
+        <canvas id="attendanceChart" style="max-height: 300px;"></canvas>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Detailed Data Tables -->
+{% if permissions.get('view_stress_analytics') %}
+<div class="card">
+    <h2>🧠 Wellbeing Survey History</h2>
+    {% if surveys %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Week</th>
+                    <th>Stress Level</th>
+                    <th>Sleep Hours</th>
+                    <th>Mood</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for survey in surveys %}
+                <tr>
+                    <td>Week {{ survey.week }}</td>
+                    <td>
+                        <span class="stress-badge stress-level-{{ survey.stress_level }}">
+                            {{ survey.stress_level }}/5
+                        </span>
+                    </td>
+                    <td>{{ survey.sleep_hours if survey.sleep_hours is not none else 'N/A' }}</td>
+                    <td>{{ survey.mood or 'N/A' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No wellbeing survey data available.</p>
+    {% endif %}
+</div>
+{% endif %}
+
+{% if permissions.get('view_attendance_analytics') %}
+<div class="card">
+    <h2>✅ Attendance Records</h2>
+    {% if attendance %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Week</th>
+                    <th>Session</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry in attendance %}
+                <tr>
+                    <td>Week {{ entry.session.week }}</td>
+                    <td>
+                        {% if entry.session.label %}
+                            {{ entry.session.label }}
+                        {% else %}
+                            Session #{{ entry.session.session_id }}
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if entry.attendance.present %}
+                            <span style="color: #28a745; font-weight: bold;">✓ Present</span>
+                        {% else %}
+                            <span style="color: #dc3545; font-weight: bold;">✗ Absent</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No attendance records available.</p>
+    {% endif %}
+</div>
+{% endif %}
+
+{% if permissions.get('view_submission_analytics') %}
+<div class="card">
+    <h2>📝 Coursework Submissions</h2>
+    {% if submissions %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Week</th>
+                    <th>Assignment</th>
+                    <th>Submitted?</th>
+                    <th>Mark</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry in submissions %}
+                <tr>
+                    <td>Week {{ entry.assignment.week }}</td>
+                    <td>{{ entry.assignment.title }}</td>
+                    <td>
+                        {% if entry.submission.submitted %}
+                            <span style="color: #28a745; font-weight: bold;">✓ Submitted</span>
+                        {% else %}
+                            <span style="color: #dc3545; font-weight: bold;">✗ Not submitted</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if entry.submission.mark is not none %}
+                            {{ "%.1f"|format(entry.submission.mark) }}
+                        {% else %}
+                            N/A
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No submission records available.</p>
+    {% endif %}
+</div>
+{% endif %}
+
+<div style="margin-top: 20px;">
+    <a href="{{ url_for('students_list') }}" class="btn">← Back to Students</a>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<!-- Chart.js Library -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<style>
+    .stress-badge {
+        padding: 5px 10px;
+        border-radius: 5px;
+        font-weight: bold;
+        display: inline-block;
+    }
+    .stress-badge.stress-level-5,
+    .stress-badge.stress-level-4 {
+        background: #dc3545;
+        color: white;
+    }
+    .stress-badge.stress-level-3 {
+        background: #ffc107;
+        color: #333;
+    }
+    .stress-badge.stress-level-2,
+    .stress-badge.stress-level-1 {
+        background: #28a745;
+        color: white;
+    }
+</style>
+
+<script>
+/* jshint ignore:start */
+// 为了避免直接把 Python 对象序列化失败，这里先在模板里把需要的字段提取成简单数组
+const stressWeeks = {{ surveys | map(attribute='week') | list | tojson }};
+const stressLevels = {{ surveys | map(attribute='stress_level') | list | tojson }};
+const sleepHours = {{ surveys | map(attribute='sleep_hours') | list | tojson }};
+const moods = {{ surveys | map(attribute='mood') | list | tojson }};
+
+// 只取最近 10 条出勤记录
+{% set recent_att = attendance[-10:] %}
+const attendanceWeeks = {{ recent_att | map(attribute='session') | map(attribute='week') | list | tojson }};
+const attendancePresent = {{ recent_att | map(attribute='attendance') | map(attribute='present') | list | tojson }};
+ /* jshint ignore:end */
+
+// 1. Stress Level Trend Chart
+if (stressWeeks && stressWeeks.length > 0) {
+    const stressCtx = document.getElementById('stressChart').getContext('2d');
+    new Chart(stressCtx, {
+        type: 'line',
+        data: {
+            labels: stressWeeks.map(w => 'Week ' + w),
+            datasets: [{
+                label: 'Stress Level',
+                data: stressLevels,
+                borderColor: 'rgb(238, 9, 121)',
+                backgroundColor: 'rgba(238, 9, 121, 0.1)',
+                tension: 0.4,
+                fill: true,
+                pointBackgroundColor: function(context) {
+                    const value = context.parsed.y;
+                    if (value >= 4) return 'rgb(220, 53, 69)';
+                    if (value >= 3) return 'rgb(255, 193, 7)';
+                    return 'rgb(40, 167, 69)';
+                },
+                pointBorderColor: '#fff',
+                pointBorderWidth: 2,
+                pointRadius: 6,
+                pointHoverRadius: 8
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    display: true
+                },
+                tooltip: {
+                    callbacks: {
+                        afterLabel: function(context) {
+                            const idx = context.dataIndex;
+                            let info = [];
+                            if (sleepHours[idx] !== null && sleepHours[idx] !== undefined) {
+                                info.push('Sleep: ' + sleepHours[idx] + ' hours');
+                            }
+                            if (moods[idx]) {
+                                info.push('Mood: ' + moods[idx]);
+                            }
+                            return info;
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 5,
+                    ticks: {
+                        stepSize: 1
+                    },
+                    title: {
+                        display: true,
+                        text: 'Stress Level (1-5)'
+                    }
+                }
+            }
+        }
+    });
+}
+
+// 2. Attendance Pattern Chart
+if (attendanceWeeks && attendanceWeeks.length > 0) {
+    const attendanceCtx = document.getElementById('attendanceChart').getContext('2d');
+
+    // 1. 按 week 聚合：统计每周 present / total
+    const statsByWeek = {};
+    for (let i = 0; i < attendanceWeeks.length; i++) {
+        const week = attendanceWeeks[i];
+        const present = !!attendancePresent[i];
+
+        if (!statsByWeek[week]) {
+            statsByWeek[week] = { present: 0, total: 0 };
+        }
+        statsByWeek[week].total += 1;
+        if (present) {
+            statsByWeek[week].present += 1;
+        }
+    }
+
+    // 2. 按周排序并截取最近 10 周
+    const allWeeks = Object.keys(statsByWeek)
+        .map(Number)
+        .sort((a, b) => a - b);
+
+    const recentWeeks = allWeeks.slice(-10);
+
+    const labels = recentWeeks.map(w => 'Week ' + w);
+    const rates = recentWeeks.map(w => {
+        const s = statsByWeek[w];
+        return s.total ? (s.present / s.total) * 100 : 0;
+    });
+
+    // 为 tooltip 准备“X/Y 次到课”文案
+    const counts = recentWeeks.map(w => statsByWeek[w]);
+
+    new Chart(attendanceCtx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Attendance rate (%)',
+                data: rates,
+                backgroundColor: rates.map(v => {
+                    if (v >= 90) return 'rgba(40, 167, 69, 0.8)';
+                    if (v >= 75) return 'rgba(255, 193, 7, 0.8)';
+                    return 'rgba(220, 53, 69, 0.8)';
+                }),
+                borderColor: rates.map(v => {
+                    if (v >= 90) return 'rgb(40, 167, 69)';
+                    if (v >= 75) return 'rgb(255, 193, 7)';
+                    return 'rgb(220, 53, 69)';
+                }),
+                borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            const idx = context.dataIndex;
+                            const week = recentWeeks[idx];
+                            const c = counts[idx];
+                            const rate = rates[idx].toFixed(1);
+                            return [
+                                `Week ${week}: ${rate}%`,
+                                `Present: ${c.present}/${c.total} sessions`
+                            ];
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100,
+                    ticks: {
+                        stepSize: 25,
+                        callback: function(value) {
+                            return value + '%';
+                        }
+                    },
+                    title: {
+                        display: true,
+                        text: 'Attendance rate (%)'
+                    }
+                },
+                x: {
+                    title: {
+                        display: true,
+                        text: 'Weeks'
+                    }
+                }
+            }
+        }
+    });
+}
+
+</script>
+{% endblock %}

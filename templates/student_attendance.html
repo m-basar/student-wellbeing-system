@@ -1,0 +1,89 @@
+{% extends "layout.html" %}
+
+{% block title %}Attendance - {{ student.first_name }} {{ student.last_name }}{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>Attendance Records for {{ student.first_name }} {{ student.last_name }}</h1>
+    <a href="{{ url_for('students_list') }}" class="btn btn-secondary">← Back to Students</a>
+</div>
+
+<div class="card">
+    <h2>Session Attendance</h2>
+    <p style="color:#666; margin-bottom: 1rem;">
+        The table below shows all sessions for this student's course.
+        Click the button in each row to toggle whether the student attended that session.
+    </p>
+
+    {% if attendance %}
+    <table>
+        <thead>
+            <tr>
+                <th>Week</th>
+                <th>Session</th>
+                <th>Course</th>     {# 🆕 #}
+                <th>Present?</th>
+                <th>Toggle</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for entry in attendance %}
+            <tr>
+                <td>{{ entry.session.week }}</td>
+                <td>
+                    {% if entry.session.label %}
+                        {{ entry.session.label }}
+                    {% else %}
+                        Session #{{ entry.session.session_id }}
+                    {% endif %}
+                </td>
+                <td>
+                    {% set cid = entry.session.course_id %}
+                    {% if courses_by_id and courses_by_id.get(cid) %}
+                        {{ courses_by_id[cid].name }}
+                        {% if courses_by_id[cid].department %}
+                            ({{ courses_by_id[cid].department }})
+                        {% endif %}
+                    {% else %}
+                        Course #{{ cid }}
+                    {% endif %}
+                </td>
+                <td>
+                    {% if entry.attendance.present %}
+                        <span style="color: #28a745; font-weight: bold;">✔ Present</span>
+                    {% else %}
+                        <span style="color: #dc3545; font-weight: bold;">✘ Absent</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <form method="post"
+                        action="{{ url_for('student_attendance', student_id=student.student_id) }}"
+                        style="display:inline;">
+                        <input type="hidden" name="session_id"
+                            value="{{ entry.session.session_id }}">
+
+                        {% if entry.attendance.present %}
+                            <input type="hidden" name="present" value="0">
+                            <button type="submit" class="btn btn-small btn-danger">
+                                Mark as Absent
+                            </button>
+                        {% else %}
+                            <input type="hidden" name="present" value="1">
+                            <button type="submit" class="btn btn-small btn-success">
+                                Mark as Present
+                            </button>
+                        {% endif %}
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+        <p>
+            This student has no sessions for their enrolled course yet.
+            Please create sessions for the course first.
+        </p>
+    {% endif %}
+</div>
+{% endblock %}
